@@ -8,7 +8,7 @@
 
 Проще всего запустить из корня проекта:
 ```bash
-node setup.mjs
+node install.mjs
 ```
 
 Или добавить вручную в `~/.gemini/config/mcp_config.json` (на Windows: `%USERPROFILE%\.gemini\config\mcp_config.json`):

@@ -2,55 +2,78 @@
 
 Новогодний пиксель-арт курсор и прямой **Chrome Content Scripts (CCS)** мост для управления Chromium-браузером (Opera, Chrome, Edge, Brave, Яндекс) из Antigravity — без `chrome-devtools-mcp`, без `--remote-debugging-port` и без `npm`-зависимостей.
 
+> 📦 **Скачать готовую версию:** **[GitHub Releases (последний релиз)](https://github.com/MikhailUshakovv/ai-cursor/releases/latest)**
+
+---
+
+## Быстрая установка
+
+### Способ 1 — Единый установщик для Windows (1 файл, без Git) ⭐
+1. Перейди в **[Releases](https://github.com/MikhailUshakovv/ai-cursor/releases/latest)** и скачай **один файл `install.bat`** (или полную папку `ai-cursor-vX.Y.Z.zip`).
+2. Запусти **`install.bat`** двойным кликом.  
+   Он сам:
+   - проверит Node.js 22+ (если нет — установит через `winget`);
+   - скачает проект в `%USERPROFILE%\ai-cursor`;
+   - пропишет MCP-сервер `ai-tree-cursor` в `~/.gemini/config/mcp_config.json` (с бэкапом `.bak`, не ломая другие MCP);
+   - установит скиллы `token-efficiency` и `mesh-homework` в `~/.agents/skills/`;
+   - скопирует путь к папке расширения в буфер обмена (`Ctrl+V`).
+3. Подключи расширение в браузере (шаг ниже).
+
+### Способ 2 — Через терминал (Windows / macOS / Linux)
+
+Если ещё нет **Node.js 22+** и **Git**, установи их одной командой:
+- **Windows (PowerShell / cmd):**
+  ```powershell
+  winget install --id OpenJS.NodeJS.LTS -e --source winget
+  winget install --id Git.Git -e --source winget
+  ```
+- **macOS:**
+  ```bash
+  brew install node git
+  ```
+- **Linux (Ubuntu / Debian):**
+  ```bash
+  sudo apt update && sudo apt install -y git
+  ```
+  *(Node.js 22+ скачать с [nodejs.org](https://nodejs.org/) или через `nvm`.)*
+
+Затем скачай и настрой проект:
+```bash
+git clone https://github.com/MikhailUshakovv/ai-cursor.git
+cd ai-cursor
+node install.mjs
+```
+
+> Дополнительные флаги `install.mjs`: `--no-skills` (не ставить скиллы), `--port 9333` (свой порт), `--npx` (если MCP-сервер опубликован в npm).
+
+### Шаг в браузере (Opera / Chrome / Edge / Brave / Яндекс)
+1. Открой `opera://extensions` (или `chrome://extensions`).
+2. Включи **Режим разработчика**.
+3. Нажми **Загрузить распакованное расширение** и выбери папку `ai-cursor` *(после `install.bat` путь уже в буфере — просто нажми `Ctrl+V`)*.
+4. Перезапусти Antigravity (или обнови MCP-серверы).
+5. Открой попап расширения — статус станет **CCS: подключён**.
+6. *(Для МЭШ)* Разреши всплывающие окна на `school.mos.ru`, чтобы кнопка «Перейти» открывала тесты в новой вкладке.
+
+---
+
+## Обновление
+- **Windows:** просто запусти **`install.bat`** ещё раз (работает и с Git, и без него) → нажми **Обновить** (↻) на карточке расширения в браузере.
+- **macOS / Linux:** `node install.mjs --update` → нажми **Обновить** (↻) в браузере.
+- **Уведомления в попапе:** расширение раз в 6 часов проверяет свежую версию в `manifest.json` на GitHub и показывает плашку, когда вышло обновление.
+
+---
+
 ## Что умеет
 - **Живой курсор-ёлочка (`living` idle):** плавно скользит по элементам страницы, реагирует на наведение, клик, ввод (`orbit` → посимвольный `type`), выбор (`select`), соединение (`drag` с золотой нитью), поиск (`search` → `searchFound`), скриншот (`capture`) и ошибки (`error`).
 - **Виден только во время работы ИИ:** сам появляется на активной вкладке, когда агент подключается, и прячется после завершения работы (или при отключении MCP).
 - **Экономия токенов:** компактный DOM-слепок (`ccs_snapshot`), пакетные действия (`ccs_batch` с `snapshotAfter`), батч-перетаскивание (`pairs`) и кроп картинок (`cropMedia: true`).
-- **Готовые скиллы в комплекте:** `token-efficiency` (экономия токенов) и `mesh-homework` (пошаговый алгоритм прохождения ЦДЗ в МЭШ).
+- **Готовые скиллы в комплекте:** `token-efficiency` и `mesh-homework` (алгоритм прохождения ЦДЗ в МЭШ).
 
-## Быстрая установка (за 1 минуту)
-
-### 1. Требования
-- **Node.js 22+** (`node -v`) — скачать на [nodejs.org](https://nodejs.org/).
-- Любой **Chromium-браузер**: Opera, Chrome, Edge, Brave, Vivaldi или Яндекс.
-- **Google Antigravity** (работает в том числе на бесплатном плане Free).
-
-### 2. Скачай проект и запусти автонастройку
-
-**С Git:**
+## Сборка архива для Chrome Web Store
 ```bash
-git clone https://github.com/MikhailUshakovv/ai-cursor.git
-cd ai-cursor
-node setup.mjs
+npm run pack:extension
 ```
-
-**Или без Git:** нажми **Code → Download ZIP** на GitHub, распакуй папку и выполни в ней `node setup.mjs`.
-Скрипт `setup.mjs` автоматически:
-- проверит версию Node.js;
-- пропишет `ai-tree-cursor` в `~/.gemini/config/mcp_config.json` (с резервной копией `.bak`, не затирая остальные MCP-серверы);
-- установит скиллы `token-efficiency` и `mesh-homework` в `~/.agents/skills/`.
-
-> Если ты не хочешь ставить скиллы — запусти `node setup.mjs --no-skills`.  
-> Если пакет опубликован в npm и нужен запуск через `npx` — запусти `node setup.mjs --npx`.
-
-### 3. Загрузи расширение в браузер
-1. Открой `opera://extensions` или `chrome://extensions`.
-2. Включи **Режим разработчика**.
-3. Нажми **Загрузить распакованное расширение** и выбери папку `ai-tree-cursor`.
-4. Перезапусти Antigravity (или перезагрузи MCP-серверы).
-5. Открой попап расширения — статус станет **CCS: подключён**.
-6. *(Для МЭШ)* Разреши всплывающие окна на `school.mos.ru`, чтобы кнопка «Перейти» открывала тесты в новой вкладке.
-
-## Обновление
-- **В 1 клик (работает и с Git, и без Git):** запусти `update.bat` (Windows), `./update.sh` (macOS/Linux) или `node update.mjs`. Скрипт обновит код из GitHub (через `git pull` или скачиванием ZIP), обновит скиллы и выведет новую версию. После этого нажми **Обновить** (↻) на карточке расширения в `opera://extensions` / `chrome://extensions`.
-- **Уведомления в попапе:** расширение раз в 6 часов проверяет свежую версию в `manifest.json` на GitHub и показывает плашку, когда вышло обновление.
-- **Сборка архива для Chrome Web Store:** `npm run pack:extension` создаст чистый `.zip` в `dist/` (только файлы расширения, без MCP-сервера и скриптов).
-
-## Настройки попапа
-- **Траектория:** `living` (живое взаимодействие со страницей), восьмёрка, орбита, хаотичный полёт.
-- **Ритм:** `alive` (плавный с орбитой и посимвольным вводом) или `fast` (максимальная скорость).
-- **Убегать от мыши (`shyMouse`):** ёлочка уступает дорогу реальному курсору.
-- **Порт CCS:** по умолчанию `9333` (должен совпадать с `--port` в `mcp_config.json`).
+Создаст чистый `.zip` в `dist/` (только файлы расширения, без MCP-сервера и скриптов).
 
 ## Подробнее об MCP-сервере
 См. [mcp-server/README.md](mcp-server/README.md).
