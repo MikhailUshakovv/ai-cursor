@@ -1,0 +1,26 @@
+{
+  "name": "ai-tree-cursor",
+  "version": "3.0.0",
+  "description": "AI Ёлка-курсор — Chrome Content Scripts (CCS) MCP server and pixel-art cursor extension for Antigravity.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "ai-tree-cursor-mcp": "./mcp-server/ccs-mcp.mjs"
+  },
+  "files": [
+    "mcp-server/ccs-mcp.mjs",
+    "mcp-server/README.md",
+    "skills/",
+    "setup.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "setup": "node setup.mjs",
+    "start": "node mcp-server/ccs-mcp.mjs",
+    "pack:extension": "node scripts/pack-extension.mjs",
+    "check": "node --check background.js && node --check ccs-agent.js && node --check content.js && node --check page-bridge.js && node --check popup.js && node --check mcp-server/ccs-mcp.mjs && node --check setup.mjs && node --check scripts/pack-extension.mjs"
+  }
+}

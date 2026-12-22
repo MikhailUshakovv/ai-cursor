@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Ёлка-курсор</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <img src="assets/icon-48.png" alt="Ёлка" class="logo" />
+    <div>
+      <h1>AI Ёлка-курсор</h1>
+      <p class="sub">Виден, только когда ИИ работает</p>
+    </div>
+    <label class="switch" title="Показывать ёлку, когда ИИ подключён и работает">
+      <input type="checkbox" id="enabled" />
+      <span class="slider"></span>
+    </label>
+  </header>
+
+  <main class="controls">
+    <label class="field">
+      <span>Поведение в ожидании</span>
+      <select id="pattern">
+        <option value="living">Живое существо (изучает страницу)</option>
+        <option value="mixed">Восьмёрки + хаос</option>
+        <option value="lissajous">Только восьмёрки</option>
+        <option value="wander">Хаотичный полёт</option>
+        <option value="orbit">Орбита</option>
+        <option value="corner">В углу экрана</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Ритм действий</span>
+      <select id="rhythm">
+        <option value="alive">Живой (0.5 с орбита перед вводом)</option>
+        <option value="fast">Быстрый (турбо)</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Масштаб (пиксель-в-пиксель) <strong id="scaleVal">1× (~44 px)</strong></span>
+      <input type="range" id="scale" min="1" max="3" step="1" />
+    </label>
+
+    <label class="field">
+      <span>Скорость <strong id="speedVal">1.0×</strong></span>
+      <input type="range" id="speed" min="0.4" max="2.2" step="0.1" />
+    </label>
+
+    <div class="toggles">
+      <label class="check">
+        <input type="checkbox" id="sparkles" />
+        <span>Снежинки и искорки</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="showLabel" />
+        <span>Подпись статуса</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="shyMouse" />
+        <span>Уворачиваться от моей мышки</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="autoDetect" />
+        <span>Авто-реакция на клики/ввод</span>
+      </label>
+    </div>
+
+    <div class="ccs-box">
+      <div class="ccs-status-row">
+        <span id="ccsDot" class="status-dot"></span>
+        <span id="ccsStatus">CCS: проверка…</span>
+      </div>
+      <label class="port-row">
+        <span>Порт MCP</span>
+        <input type="number" id="ccsPort" min="1024" max="65535" step="1" />
+      </label>
+    </div>
+
+    <button id="demoBtn" class="demo-btn">Показать демо ✨</button>
+    <p id="hint" class="hint">Работает на обычных вкладках (не на opera:// / chrome://)</p>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
