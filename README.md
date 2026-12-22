@@ -16,11 +16,15 @@
 - **Google Antigravity** (работает в том числе на бесплатном плане Free).
 
 ### 2. Скачай проект и запусти автонастройку
+
+**С Git:**
 ```bash
 git clone https://github.com/MikhailUshakovv/ai-cursor.git
 cd ai-cursor
 node setup.mjs
 ```
+
+**Или без Git:** нажми **Code → Download ZIP** на GitHub, распакуй папку и выполни в ней `node setup.mjs`.
 Скрипт `setup.mjs` автоматически:
 - проверит версию Node.js;
 - пропишет `ai-tree-cursor` в `~/.gemini/config/mcp_config.json` (с резервной копией `.bak`, не затирая остальные MCP-серверы);
@@ -38,7 +42,8 @@ node setup.mjs
 6. *(Для МЭШ)* Разреши всплывающие окна на `school.mos.ru`, чтобы кнопка «Перейти» открывала тесты в новой вкладке.
 
 ## Обновление
-- **Через GitHub:** запусти `update.bat` (Windows) или `./update.sh` (macOS/Linux), затем нажми **Обновить** (↻) на карточке расширения в `opera://extensions` / `chrome://extensions`.
+- **В 1 клик (работает и с Git, и без Git):** запусти `update.bat` (Windows), `./update.sh` (macOS/Linux) или `node update.mjs`. Скрипт обновит код из GitHub (через `git pull` или скачиванием ZIP), обновит скиллы и выведет новую версию. После этого нажми **Обновить** (↻) на карточке расширения в `opera://extensions` / `chrome://extensions`.
+- **Уведомления в попапе:** расширение раз в 6 часов проверяет свежую версию в `manifest.json` на GitHub и показывает плашку, когда вышло обновление.
 - **Сборка архива для Chrome Web Store:** `npm run pack:extension` создаст чистый `.zip` в `dist/` (только файлы расширения, без MCP-сервера и скриптов).
 
 ## Настройки попапа

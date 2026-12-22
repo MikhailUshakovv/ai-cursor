@@ -26,9 +26,63 @@ const els = {
   ccsDot: document.getElementById('ccsDot'),
   ccsStatus: document.getElementById('ccsStatus'),
   ccsPort: document.getElementById('ccsPort'),
+  updateBanner: document.getElementById('updateBanner'),
+  updateVer: document.getElementById('updateVer'),
   demoBtn: document.getElementById('demoBtn'),
   hint: document.getElementById('hint'),
 };
+
+const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/MikhailUshakovv/ai-cursor/main/manifest.json';
+const UPDATE_CHECK_TTL_MS = 6 * 60 * 60 * 1000;
+
+function isNewerVersion(remote, local) {
+  const pr = String(remote || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pl = String(local || '0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pr.length, pl.length);
+  for (let i = 0; i < len; i++) {
+    const a = pr[i] || 0;
+    const b = pl[i] || 0;
+    if (a > b) return true;
+    if (a < b) return false;
+  }
+  return false;
+}
+
+function showUpdateIfNewer(remoteVer) {
+  const localVer = chrome.runtime.getManifest().version || '0.0.0';
+  if (remoteVer && isNewerVersion(remoteVer, localVer)) {
+    els.updateVer.textContent = `v${remoteVer}`;
+    els.updateBanner.hidden = false;
+  } else {
+    els.updateBanner.hidden = true;
+  }
+}
+
+async function checkForUpdates() {
+  chrome.storage.local.get({ aiCursorUpdateCache: null }, async ({ aiCursorUpdateCache }) => {
+    const now = Date.now();
+    if (aiCursorUpdateCache && typeof aiCursorUpdateCache.checkedAt === 'number') {
+      showUpdateIfNewer(aiCursorUpdateCache.version);
+      if (now - aiCursorUpdateCache.checkedAt < UPDATE_CHECK_TTL_MS) return;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    try {
+      const res = await fetch(`${UPDATE_MANIFEST_URL}?t=${now}`, { signal: ctrl.signal });
+      if (!res.ok) return;
+      const data = await res.json();
+      const remoteVer = data && data.version ? String(data.version) : null;
+      if (remoteVer) {
+        chrome.storage.local.set({ aiCursorUpdateCache: { version: remoteVer, checkedAt: now } });
+        showUpdateIfNewer(remoteVer);
+      }
+    } catch (_) {
+      // Offline or blocked — stay silent
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+}
 
 function refreshCcsStatus() {
   chrome.runtime.sendMessage({ type: 'AI_CURSOR_STATUS_GET' }, (res) => {
@@ -70,6 +124,7 @@ chrome.storage.local.get(DEFAULT_CONFIG, (cfg) => {
   els.ccsPort.value = Number(cfg.ccsPort) || 9333;
   updateLabels();
   refreshCcsStatus();
+  checkForUpdates();
 });
 
 els.enabled.addEventListener('change', () => save({ enabled: els.enabled.checked }));

@@ -221,6 +221,38 @@ input[type='range'] {
   border-color: var(--gold);
 }
 
+.update-banner {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 214, 102, 0.12);
+  border: 1px solid rgba(255, 214, 102, 0.45);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.update-title {
+  color: var(--gold);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.update-desc {
+  color: var(--text);
+}
+
+.update-desc code {
+  background: rgba(0, 0, 0, 0.32);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  color: var(--gold);
+}
+
+.update-desc a {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
 .demo-btn {
   width: 100%;
   padding: 9px 12px;
