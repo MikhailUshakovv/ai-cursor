@@ -41,6 +41,15 @@ h1 {
   font-size: 15px;
   color: var(--gold);
   line-height: 1.2;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.ver-badge {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .sub {

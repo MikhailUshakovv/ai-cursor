@@ -24,18 +24,7 @@ if errorlevel 1 (
 )
 
 rem Если install.bat лежит внутри папки проекта — обновляем и настраиваем её же
-if exist "%~dp0install.mjs" if exist "%~dp0manifest.json" (
-  set "TARGET_DIR=%~dp0"
-  if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
-  node "%TARGET_DIR%\install.mjs" --update
-  if errorlevel 1 (
-    echo.
-    echo [!] Ошибка установки/обновления.
-    pause
-    exit /b 1
-  )
-  goto :done
-)
+if exist "%~dp0install.mjs" if exist "%~dp0manifest.json" goto :local_mode
 
 rem Автономный запуск (скачан только один файл install.bat из GitHub Releases)
 set "TARGET_DIR=%LOCALAPPDATA%\Programs\ai-cursor"
@@ -71,10 +60,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "Expand-Archive -Path $zip -DestinationPath $ext -Force;" ^
   "$src = (Get-ChildItem -Path $ext -Directory | Select-Object -First 1).FullName;" ^
   "New-Item -ItemType Directory -Force -Path '%TARGET_DIR%' | Out-Null;" ^
-  "Get-ChildItem -Path $src -Force | Where-Object { $_.Name -notin @('.git','dist','node_modules') } | ForEach-Object { Copy-Item -Path $_.FullName -Destination '%TARGET_DIR%' -Recurse -Force };" ^
-  "Remove-Item -Path $tmp -Recurse -Force;"
+  "& robocopy $src '%TARGET_DIR%' /E /XD .git dist node_modules /NFL /NDL /NJH /NJS /NC /NS | Out-Null;" ^
+  "$rc = $LASTEXITCODE;" ^
+  "Remove-Item -Path $tmp -Recurse -Force;" ^
+  "if ($rc -ge 8) { throw ('robocopy failed with exit code ' + $rc) }"
 if errorlevel 1 (
-  echo [!] Не удалось скачать проект с GitHub. Проверь интернет.
+  echo [!] Не удалось скачать или распаковать проект с GitHub. Проверь интернет.
   pause
   exit /b 1
 )
@@ -85,6 +76,20 @@ node "%TARGET_DIR%\install.mjs"
 if errorlevel 1 (
   echo.
   echo [!] Ошибка настройки.
+  pause
+  exit /b 1
+)
+goto :done
+
+:local_mode
+set "TARGET_DIR=%~dp0"
+if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
+echo Папка проекта: %TARGET_DIR%
+echo.
+node "%TARGET_DIR%\install.mjs" --update
+if errorlevel 1 (
+  echo.
+  echo [!] Ошибка установки/обновления.
   pause
   exit /b 1
 )

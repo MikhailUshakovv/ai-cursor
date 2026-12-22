@@ -4,6 +4,10 @@
 
 > 📦 **Скачать готовую версию:** **[GitHub Releases (последний релиз)](https://github.com/MikhailUshakovv/ai-cursor/releases/latest)**
 
+<p align="center">
+  <img src="docs/popup-preview.png" alt="Попап AI Ёлка-курсор — статус CCS: подключён" width="290" />
+</p>
+
 ---
 
 ## Быстрая установка

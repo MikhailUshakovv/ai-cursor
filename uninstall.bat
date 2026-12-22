@@ -8,12 +8,9 @@ echo ===============================================
 echo.
 
 set "DEFAULT_DIR=%LOCALAPPDATA%\Programs\ai-cursor"
-if exist "%~dp0install.mjs" if exist "%~dp0manifest.json" (
-  set "TARGET_DIR=%~dp0"
-  if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
-) else (
-  set "TARGET_DIR=%DEFAULT_DIR%"
-)
+set "TARGET_DIR=%DEFAULT_DIR%"
+if exist "%~dp0install.mjs" if exist "%~dp0manifest.json" set "TARGET_DIR=%~dp0"
+if "%TARGET_DIR:~-1%"=="\" set "TARGET_DIR=%TARGET_DIR:~0,-1%"
 
 echo Будут выполнены следующие действия:
 echo   1. Удаление MCP-сервера "ai-tree-cursor" из %USERPROFILE%\.gemini\config\mcp_config.json

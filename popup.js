@@ -26,6 +26,7 @@ const els = {
   ccsDot: document.getElementById('ccsDot'),
   ccsStatus: document.getElementById('ccsStatus'),
   ccsPort: document.getElementById('ccsPort'),
+  extVersion: document.getElementById('extVersion'),
   updateBanner: document.getElementById('updateBanner'),
   updateVer: document.getElementById('updateVer'),
   demoBtn: document.getElementById('demoBtn'),
@@ -122,6 +123,9 @@ chrome.storage.local.get(DEFAULT_CONFIG, (cfg) => {
   els.shyMouse.checked = cfg.shyMouse !== false;
   els.autoDetect.checked = Boolean(cfg.autoDetect);
   els.ccsPort.value = Number(cfg.ccsPort) || 9333;
+  if (els.extVersion) {
+    els.extVersion.textContent = `v${chrome.runtime.getManifest().version || ''}`;
+  }
   updateLabels();
   refreshCcsStatus();
   checkForUpdates();
