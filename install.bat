@@ -38,7 +38,7 @@ if exist "%~dp0install.mjs" if exist "%~dp0manifest.json" (
 )
 
 rem Автономный запуск (скачан только один файл install.bat из GitHub Releases)
-set "TARGET_DIR=%USERPROFILE%\ai-cursor"
+set "TARGET_DIR=%LOCALAPPDATA%\Programs\ai-cursor"
 echo Папка установки: %TARGET_DIR%
 echo.
 

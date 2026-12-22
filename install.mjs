@@ -6,10 +6,12 @@
  * Usage:
  *   node install.mjs                 # configure local MCP + install skills
  *   node install.mjs --update        # update code from GitHub (git pull or ZIP) + re-apply setup
+ *   node install.mjs --uninstall     # remove MCP entry from mcp_config.json and bundled skills
  *   node install.mjs --check         # check if a newer version exists on GitHub
  *   node install.mjs --port 9333     # custom WebSocket port
  *   node install.mjs --npx           # configure MCP via npx (for published npm package)
  *   node install.mjs --no-skills     # skip installing bundled skills
+ *   node install.mjs --keep-skills   # keep skills when running --uninstall
  *   node install.mjs --quiet         # compact output
  */
 
@@ -32,6 +34,8 @@ let port = 9333;
 let useNpx = false;
 let installSkills = true;
 let doUpdate = false;
+let doUninstall = false;
+let keepSkills = false;
 let checkOnly = false;
 let forceZip = false;
 let quiet = false;
@@ -46,6 +50,10 @@ for (let i = 0; i < argv.length; i++) {
     installSkills = false;
   } else if (a === '--update') {
     doUpdate = true;
+  } else if (a === '--uninstall') {
+    doUninstall = true;
+  } else if (a === '--keep-skills') {
+    keepSkills = true;
   } else if (a === '--check') {
     checkOnly = true;
   } else if (a === '--force-zip') {
@@ -230,8 +238,63 @@ function configureMcpAndSkills() {
   }
 }
 
+function uninstallMcpAndSkills() {
+  const homeDir = os.homedir();
+  const configPath = path.join(homeDir, '.gemini', 'config', 'mcp_config.json');
+
+  if (fs.existsSync(configPath)) {
+    const raw = fs.readFileSync(configPath, 'utf8').trim();
+    if (raw) {
+      try {
+        const cfg = JSON.parse(raw);
+        if (cfg && cfg.mcpServers && Object.prototype.hasOwnProperty.call(cfg.mcpServers, 'ai-tree-cursor')) {
+          fs.copyFileSync(configPath, `${configPath}.bak`);
+          delete cfg.mcpServers['ai-tree-cursor'];
+          fs.writeFileSync(configPath, `${JSON.stringify(cfg, null, 2)}\n`, 'utf8');
+          console.log(`[uninstall] Запись "ai-tree-cursor" удалена из ${configPath}`);
+        } else {
+          console.log('[uninstall] Запись "ai-tree-cursor" в mcp_config.json не найдена (уже удалена).');
+        }
+      } catch (err) {
+        console.error(`[uninstall] Не удалось разобрать ${configPath}: ${err.message}`);
+      }
+    }
+  } else {
+    console.log('[uninstall] Файл mcp_config.json не найден.');
+  }
+
+  if (!keepSkills) {
+    const dstSkillsDir = path.join(homeDir, '.agents', 'skills');
+    const bundledSkills = ['mesh-homework', 'token-efficiency'];
+    const removed = [];
+    for (const name of bundledSkills) {
+      const target = path.join(dstSkillsDir, name);
+      if (fs.existsSync(target)) {
+        fs.rmSync(target, { recursive: true, force: true });
+        removed.push(name);
+      }
+    }
+    if (removed.length) {
+      console.log(`[uninstall] Удалены скиллы (${removed.join(', ')}) из ${dstSkillsDir}`);
+    }
+  }
+
+  if (!quiet) {
+    console.log('');
+    console.log('Осталось удалить расширение в браузере:');
+    console.log('  1. Открой opera://extensions (или chrome://extensions).');
+    console.log('  2. Нажми "Удалить" на карточке "AI Ёлка-курсор".');
+    console.log('  3. Перезапусти Antigravity.');
+  }
+}
+
 async function main() {
   const beforeVer = readLocalVersion();
+
+  if (doUninstall) {
+    uninstallMcpAndSkills();
+    return;
+  }
 
   if (checkOnly) {
     const remoteVer = await fetchRemoteVersion();

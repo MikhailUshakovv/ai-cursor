@@ -13,7 +13,7 @@
 2. Запусти **`install.bat`** двойным кликом.  
    Он сам:
    - проверит Node.js 22+ (если нет — установит через `winget`);
-   - скачает проект в `%USERPROFILE%\ai-cursor`;
+   - скачает проект в стандартную папку программ пользователя `%LOCALAPPDATA%\Programs\ai-cursor` (`C:\Users\<Имя>\AppData\Local\Programs\ai-cursor`, как у VS Code / Antigravity / Python — без прав администратора и мусора в корне профиля);
    - пропишет MCP-сервер `ai-tree-cursor` в `~/.gemini/config/mcp_config.json` (с бэкапом `.bak`, не ломая другие MCP);
    - установит скиллы `token-efficiency` и `mesh-homework` в `~/.agents/skills/`;
    - скопирует путь к папке расширения в буфер обмена (`Ctrl+V`).
@@ -60,6 +60,11 @@ node install.mjs
 - **Windows:** просто запусти **`install.bat`** ещё раз (работает и с Git, и без него) → нажми **Обновить** (↻) на карточке расширения в браузере.
 - **macOS / Linux:** `node install.mjs --update` → нажми **Обновить** (↻) в браузере.
 - **Уведомления в попапе:** расширение раз в 6 часов проверяет свежую версию в `manifest.json` на GitHub и показывает плашку, когда вышло обновление.
+
+## Удаление (деинсталляция)
+- **Windows:** запусти **`uninstall.bat`** из папки `%LOCALAPPDATA%\Programs\ai-cursor` — он безопасно удалит запись `ai-tree-cursor` из `mcp_config.json` (не трогая остальные MCP-серверы), удалит скиллы и по подтверждению сотрёт саму папку проекта.
+- **macOS / Linux:** `node install.mjs --uninstall` (добавь `--keep-skills`, если хочешь оставить скиллы).
+- Затем удали расширение «AI Ёлка-курсор» в `opera://extensions` / `chrome://extensions` и перезапусти Antigravity.
 
 ---
 
