@@ -3,6 +3,7 @@
   window.__aiCcsAgentLoaded = true;
 
   const refMap = new Map();
+  const promotedOptionSet = new WeakSet();
   let refCounter = 0;
   let agentRhythm = 'alive'; // 'alive' (0.5s orbit) | 'fast'
 
@@ -210,6 +211,22 @@
         }
       }
       const r = getRectObj(el);
+      if (promotedOptionSet.has(el) && r.w > 220) {
+        const innerLabel = el.querySelector('label');
+        if (innerLabel && isVisible(innerLabel)) {
+          const lr = getRectObj(innerLabel);
+          if (lr.w > 0 && lr.w < r.w * 0.92) {
+            return { el: innerLabel, x: Math.round(lr.x + Math.min(lr.w / 2, 80)), y: lr.cy, rect: { x: r.x, y: r.y, w: r.w, h: r.h }, kind: 'toggle' };
+          }
+        }
+        const innerSvg = el.querySelector('svg');
+        const sr = innerSvg && isVisible(innerSvg) ? getRectObj(innerSvg) : null;
+        const clickX = sr ? Math.min(r.x + r.w - 16, sr.x + sr.w + 36) : Math.round(r.x + Math.min(r.w * 0.25, 110));
+        const clickY = sr ? sr.cy : r.cy;
+        const hit = document.elementFromPoint(clickX, clickY);
+        const targetEl = hit && !isInsideCursorHost(hit) && el.contains(hit) ? hit : el;
+        return { el: targetEl, x: clickX, y: clickY, rect: { x: r.x, y: r.y, w: r.w, h: r.h }, kind: 'toggle' };
+      }
       return { el, x: r.cx, y: r.cy, rect: { x: r.x, y: r.y, w: r.w, h: r.h }, kind: detectKind(el) };
     }
     if (typeof x === 'number' && typeof y === 'number') {
@@ -350,6 +367,7 @@
           const promoted = promoteSvgOption(el);
           if (promoted) {
             seenEl.add(el);
+            promotedOptionSet.add(promoted);
             if (!seenEl.has(promoted)) {
               seenEl.add(promoted);
               interactives.push(formatInteractive(promoted, 'option'));
@@ -453,8 +471,20 @@
         if ((isRound && hasBorder) || isPointer) {
           seenEl.add(el);
           const ref = assignRef(el);
-          const nearTxt = el.parentElement ? cleanText(el.parentElement.innerText || '', 45) : '';
-          interactives.push(`[${ref}] dot${nearTxt ? ` "${nearTxt}"` : ''} (${r.cx},${r.cy} ${r.w}x${r.h})`);
+          let nearTxt = '';
+          let cur = el.parentElement;
+          for (let depth = 0; depth < 3 && cur && cur !== document.body; depth += 1) {
+            const cr = cur.getBoundingClientRect();
+            if (cr.height > 220 || cr.width > window.innerWidth * 0.65) break;
+            const t = cleanText(cur.innerText || '', 55);
+            if (t) {
+              nearTxt = t;
+              break;
+            }
+            cur = cur.parentElement;
+          }
+          const conn = r.w >= 21 && r.h >= 21 && r.w <= 30 ? ' [connected]' : '';
+          interactives.push(`[${ref}] dot${conn}${nearTxt ? ` "${nearTxt}"` : ''} (${r.cx},${r.cy} ${r.w}x${r.h})`);
         }
       }
     }
@@ -763,16 +793,74 @@
     return null;
   }
 
-  async function performSingleDrag(args = {}) {
-    const fromPt = resolvePoint(args.fromRef, args.fromX, args.fromY, true);
-    if (fromPt.error) {
-      cursorCmd('error', { label: 'нет старта…' });
-      return { ok: false, error: `from: ${fromPt.error}` };
+  function scrollPairIntoView(fromEl, toEl) {
+    if (!fromEl || !toEl) return;
+    const padTop = 58;
+    const padBottom = 74;
+    const vh = window.innerHeight;
+    const r1 = fromEl.getBoundingClientRect();
+    const r2 = toEl.getBoundingClientRect();
+    const inSafe = (r) => r.top >= padTop && r.bottom <= vh - padBottom;
+    if (inSafe(r1) && inSafe(r2)) return;
+
+    const minTop = Math.min(r1.top, r2.top);
+    const maxBot = Math.max(r1.bottom, r2.bottom);
+    const span = maxBot - minTop;
+    const container = findScrollableContainer();
+
+    let scrollDelta = 0;
+    if (span <= vh - padTop - padBottom) {
+      // Both fit on screen together: center their midpoint in one single scroll
+      const mid = (minTop + maxBot) / 2;
+      scrollDelta = Math.round(mid - vh / 2);
+    } else if (!inSafe(r1)) {
+      // Taller than viewport: bring start point cleanly into upper-safe band
+      const targetY = r2.top >= r1.top ? padTop + 48 : vh - padBottom - 48;
+      scrollDelta = Math.round((r1.top + r1.height / 2) - targetY);
     }
-    const toPt = resolvePoint(args.toRef, args.toX, args.toY, true);
-    if (toPt.error) {
-      cursorCmd('error', { label: 'нет цели…' });
-      return { ok: false, error: `to: ${toPt.error}` };
+
+    if (Math.abs(scrollDelta) > 4) {
+      if (container) {
+        container.scrollBy({ top: scrollDelta, behavior: 'instant' });
+      } else {
+        window.scrollBy({ top: scrollDelta, behavior: 'instant' });
+      }
+    }
+  }
+
+  async function performSingleDrag(args = {}) {
+    let fromPt;
+    let toPt;
+
+    if (args.fromRef && args.toRef) {
+      const fromEl = resolveElement(args.fromRef);
+      if (!fromEl) {
+        cursorCmd('error', { label: 'нет старта…' });
+        return { ok: false, error: `from: Element ref "${args.fromRef}" not found or detached. Take a fresh ccs_snapshot.` };
+      }
+      const toEl = resolveElement(args.toRef);
+      if (!toEl) {
+        cursorCmd('error', { label: 'нет цели…' });
+        return { ok: false, error: `to: Element ref "${args.toRef}" not found or detached. Take a fresh ccs_snapshot.` };
+      }
+      // Single coordinated scroll BEFORE measuring both rects so fromPt is never stale
+      scrollPairIntoView(fromEl, toEl);
+      await sleep(30);
+      const fr = getRectObj(fromEl);
+      const tr = getRectObj(toEl);
+      fromPt = { el: fromEl, x: fr.cx, y: fr.cy, rect: { x: fr.x, y: fr.y, w: fr.w, h: fr.h }, kind: detectKind(fromEl) };
+      toPt = { el: toEl, x: tr.cx, y: tr.cy, rect: { x: tr.x, y: tr.y, w: tr.w, h: tr.h }, kind: detectKind(toEl) };
+    } else {
+      fromPt = resolvePoint(args.fromRef, args.fromX, args.fromY, Boolean(args.fromRef));
+      if (fromPt.error) {
+        cursorCmd('error', { label: 'нет старта…' });
+        return { ok: false, error: `from: ${fromPt.error}` };
+      }
+      toPt = resolvePoint(args.toRef, args.toX, args.toY, false);
+      if (toPt.error) {
+        cursorCmd('error', { label: 'нет цели…' });
+        return { ok: false, error: `to: ${toPt.error}` };
+      }
     }
 
     const steps = Math.max(3, Math.min(40, Number(args.steps) || 6));
@@ -794,6 +882,11 @@
       cursorCmd('error', { label: 'мимо…' });
       return { ok: false, error: 'No source element at start point.' };
     }
+
+    const toSizeBefore = toPt.el ? `${toPt.rect.w}x${toPt.rect.h}` : '';
+    const isDotDrag = Boolean(
+      fromPt.rect && toPt.rect && fromPt.rect.w <= 34 && fromPt.rect.h <= 34 && toPt.rect.w <= 34 && toPt.rect.h <= 34
+    );
 
     const dragSource = findDraggable(startEl);
     let dataTransfer = null;
@@ -818,7 +911,8 @@
       const e = 1 - Math.pow(1 - t, 2);
       const cx = Math.round(fromPt.x + (toPt.x - fromPt.x) * e);
       const cy = Math.round(fromPt.y + (toPt.y - fromPt.y) * e);
-      const curEl = document.elementFromPoint(cx, cy) || lastOverEl;
+      const hit = document.elementFromPoint(cx, cy);
+      const curEl = (hit && !isInsideCursorHost(hit)) ? hit : (toPt.el || lastOverEl || startEl);
       if (curEl && !isInsideCursorHost(curEl)) {
         dispatchPointerMouse(curEl, 'pointermove', cx, cy, { button: 0, buttons: 1 });
         dispatchPointerMouse(curEl, 'mousemove', cx, cy, { button: 0, buttons: 1 });
@@ -836,7 +930,8 @@
       await sleep(stepDelay);
     }
 
-    const dropEl = document.elementFromPoint(toPt.x, toPt.y) || toPt.el || lastOverEl;
+    const dropHit = document.elementFromPoint(toPt.x, toPt.y);
+    const dropEl = (dropHit && !isInsideCursorHost(dropHit)) ? dropHit : (toPt.el || lastOverEl);
     let dropped = false;
     let dropBefore = '';
     if (dropEl && !isInsideCursorHost(dropEl)) {
@@ -850,11 +945,22 @@
       dispatchPointerMouse(dropEl, 'mouseup', toPt.x, toPt.y, { button: 0, buttons: 0 });
     }
 
-    await sleep(24);
+    await sleep(60);
     const dropAfter = dropEl && dropEl.isConnected
       ? `${dropEl.childElementCount}:${(dropEl.innerText || '').trim().slice(0, 40)}`
       : '__detached__';
-    const hitChanged = Boolean(dropEl && (dropAfter !== dropBefore || !dropEl.isConnected));
+    let toSizeChanged = false;
+    if (toPt.el && toPt.el.isConnected && toSizeBefore) {
+      const trAfter = getRectObj(toPt.el);
+      toSizeChanged = `${trAfter.w}x${trAfter.h}` !== toSizeBefore;
+    }
+    const hitChanged = Boolean(toSizeChanged || (dropEl && (dropAfter !== dropBefore || !dropEl.isConnected)));
+
+    // Auto-retry once for connector dots when a banner/layout shift caused a miss
+    if (isDotDrag && !hitChanged && !args._retried && args.fromRef && args.toRef) {
+      await sleep(180);
+      return performSingleDrag({ ...args, _retried: true });
+    }
 
     return {
       ok: true,
@@ -862,6 +968,7 @@
       to: { x: toPt.x, y: toPt.y, tag: dropEl ? dropEl.tagName.toLowerCase() : null },
       html5Drag: dropped,
       changed: hitChanged,
+      retried: Boolean(args._retried),
     };
   }
 

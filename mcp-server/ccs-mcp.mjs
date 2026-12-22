@@ -624,7 +624,9 @@ async function handleToolCall(name, args = {}) {
       return textResult(JSON.stringify(res), res?.ok === false);
     }
     case 'ccs_drag': {
-      const res = await callExtension('dom.drag', args, 20000);
+      const pairsCount = Array.isArray(args.pairs) ? Math.max(1, args.pairs.length) : 1;
+      const dragTimeout = Math.min(90000, 15000 + pairsCount * 4000);
+      const res = await callExtension('dom.drag', args, dragTimeout);
       return textResult(JSON.stringify(res), res?.ok === false);
     }
     case 'ccs_scroll': {
@@ -649,7 +651,13 @@ async function handleToolCall(name, args = {}) {
       };
     }
     case 'ccs_batch': {
-      const res = await callExtension('dom.batch', args, 30000);
+      const stepsArr = Array.isArray(args.steps) ? args.steps : [];
+      const explicitWaitMs = stepsArr.reduce(
+        (acc, s) => acc + (s && s.action === 'wait' ? Math.max(0, Number(s.ms) || 0) : 0),
+        0
+      );
+      const batchTimeout = Math.min(120000, 15000 + stepsArr.length * 4000 + explicitWaitMs);
+      const res = await callExtension('dom.batch', args, batchTimeout);
       if (!res) return textResult('Empty batch response', true);
       if (res.snapshot) {
         const meta = JSON.stringify({ ok: res.ok, completed: res.completed, error: res.error });
