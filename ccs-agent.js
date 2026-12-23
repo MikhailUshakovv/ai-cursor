@@ -793,15 +793,46 @@
     return null;
   }
 
+  async function waitForLayoutStable(el, maxWaitMs = 600) {
+    if (!el || !el.isConnected) return;
+    const deadline = Date.now() + maxWaitMs;
+    let prev = el.getBoundingClientRect();
+    let stableReads = 0;
+    while (Date.now() < deadline) {
+      await sleep(stableReads === 0 ? 55 : 65);
+      if (!el.isConnected) return;
+      const cur = el.getBoundingClientRect();
+      if (Math.abs(cur.top - prev.top) <= 1 && Math.abs(cur.left - prev.left) <= 1) {
+        stableReads += 1;
+        if (stableReads >= 1) return;
+      } else {
+        stableReads = 0;
+      }
+      prev = cur;
+    }
+  }
+
+  function readAriaLiveText() {
+    const nodes = document.querySelectorAll('[aria-live="assertive"], [aria-live="polite"], [role="status"], [role="alert"]');
+    const parts = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (isInsideCursorHost(n)) continue;
+      const txt = (n.textContent || '').replace(/\s+/g, ' ').trim();
+      if (txt) parts.push(txt.slice(0, 120));
+    }
+    return parts.join(' | ').slice(0, 180);
+  }
+
   function scrollPairIntoView(fromEl, toEl) {
-    if (!fromEl || !toEl) return;
+    if (!fromEl || !toEl) return false;
     const padTop = 58;
     const padBottom = 74;
     const vh = window.innerHeight;
     const r1 = fromEl.getBoundingClientRect();
     const r2 = toEl.getBoundingClientRect();
     const inSafe = (r) => r.top >= padTop && r.bottom <= vh - padBottom;
-    if (inSafe(r1) && inSafe(r2)) return;
+    if (inSafe(r1) && inSafe(r2)) return false;
 
     const minTop = Math.min(r1.top, r2.top);
     const maxBot = Math.max(r1.bottom, r2.bottom);
@@ -825,7 +856,9 @@
       } else {
         window.scrollBy({ top: scrollDelta, behavior: 'instant' });
       }
+      return true;
     }
+    return false;
   }
 
   async function performSingleDrag(args = {}) {
@@ -843,9 +876,16 @@
         cursorCmd('error', { label: 'нет цели…' });
         return { ok: false, error: `to: Element ref "${args.toRef}" not found or detached. Take a fresh ccs_snapshot.` };
       }
+      // Wait for any banner / reflow animation to finish BEFORE measuring rects
+      await waitForLayoutStable(fromEl, 600);
       // Single coordinated scroll BEFORE measuring both rects so fromPt is never stale
-      scrollPairIntoView(fromEl, toEl);
-      await sleep(30);
+      const didScroll = scrollPairIntoView(fromEl, toEl);
+      if (didScroll) {
+        await sleep(80);
+        await waitForLayoutStable(fromEl, 400);
+      } else {
+        await sleep(20);
+      }
       const fr = getRectObj(fromEl);
       const tr = getRectObj(toEl);
       fromPt = { el: fromEl, x: fr.cx, y: fr.cy, rect: { x: fr.x, y: fr.y, w: fr.w, h: fr.h }, kind: detectKind(fromEl) };
@@ -884,6 +924,7 @@
     }
 
     const toSizeBefore = toPt.el ? `${toPt.rect.w}x${toPt.rect.h}` : '';
+    const ariaBefore = readAriaLiveText();
     const isDotDrag = Boolean(
       fromPt.rect && toPt.rect && fromPt.rect.w <= 34 && fromPt.rect.h <= 34 && toPt.rect.w <= 34 && toPt.rect.h <= 34
     );
@@ -904,6 +945,8 @@
         html5Active = false;
       }
     }
+    // Brief hold so @dnd-kit PointerSensor activates cleanly before movement starts
+    await sleep(35);
 
     let lastOverEl = startEl;
     for (let i = 1; i <= steps; i++) {
@@ -932,6 +975,13 @@
 
     const dropHit = document.elementFromPoint(toPt.x, toPt.y);
     const dropEl = (dropHit && !isInsideCursorHost(dropHit)) ? dropHit : (toPt.el || lastOverEl);
+    // Final settling move + hold at exact target so @dnd-kit locks collision onto the final droppable
+    if (dropEl && !isInsideCursorHost(dropEl)) {
+      dispatchPointerMouse(dropEl, 'pointermove', toPt.x, toPt.y, { button: 0, buttons: 1 });
+      dispatchPointerMouse(dropEl, 'mousemove', toPt.x, toPt.y, { button: 0, buttons: 1 });
+    }
+    await sleep(35);
+
     let dropped = false;
     let dropBefore = '';
     if (dropEl && !isInsideCursorHost(dropEl)) {
@@ -954,6 +1004,8 @@
       const trAfter = getRectObj(toPt.el);
       toSizeChanged = `${trAfter.w}x${trAfter.h}` !== toSizeBefore;
     }
+    const ariaAfter = readAriaLiveText();
+    const ariaLiveChanged = ariaAfter && ariaAfter !== ariaBefore ? ariaAfter : undefined;
     const hitChanged = Boolean(toSizeChanged || (dropEl && (dropAfter !== dropBefore || !dropEl.isConnected)));
 
     // Auto-retry once for connector dots when a banner/layout shift caused a miss
@@ -962,7 +1014,7 @@
       return performSingleDrag({ ...args, _retried: true });
     }
 
-    return {
+    const out = {
       ok: true,
       from: { x: fromPt.x, y: fromPt.y, tag: startEl.tagName.toLowerCase() },
       to: { x: toPt.x, y: toPt.y, tag: dropEl ? dropEl.tagName.toLowerCase() : null },
@@ -970,6 +1022,8 @@
       changed: hitChanged,
       retried: Boolean(args._retried),
     };
+    if (ariaLiveChanged) out.ariaLive = ariaLiveChanged;
+    return out;
   }
 
   async function actionDrag(args = {}) {
@@ -985,8 +1039,8 @@
         });
         results.push(res);
         if (!res.ok) return { ok: false, count: results.length, results, error: res.error };
-        // Longer settle after first pair so warning banners / layout shifts settle before pair 2 resolves refs
-        if (i < args.pairs.length - 1) await sleep(i === 0 ? 160 : 70);
+        // Give React time to mount warning banners after pair 1; performSingleDrag also waits for layout stability
+        if (i < args.pairs.length - 1) await sleep(i === 0 ? 150 : 60);
       }
       emitNextHint(null, 'drag', args._nextHint || null);
       return { ok: true, count: results.length, results };
