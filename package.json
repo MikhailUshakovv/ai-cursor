@@ -1,6 +1,6 @@
 {
   "name": "ai-tree-cursor",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "description": "AI Ёлка-курсор — Chrome Content Scripts (CCS) MCP server and pixel-art cursor extension for Antigravity.",
   "type": "module",
   "license": "MIT",

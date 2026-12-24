@@ -1118,9 +1118,73 @@
     if (!args.skipCursor) {
       cursorCmd('type', { label: `жму ${key}…`, durationMs: 750 });
     }
+    const specialKeys = {
+      Enter: 13, Tab: 9, Escape: 27, Backspace: 8, Delete: 46,
+      ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
+      Home: 36, End: 35, PageUp: 33, PageDown: 34, Insert: 45,
+      Shift: 16, Control: 17, Alt: 18, Meta: 91, ' ': 32,
+    };
+    const tag = (target.tagName || '').toLowerCase();
+    const isEditable = tag === 'input' || tag === 'textarea' || Boolean(target.isContentEditable);
+    const isFnKey = /^F([1-9]|1[0-2])$/.test(key);
+    const isMultiCharText = key.length > 1 && !specialKeys[key] && !isFnKey && !args.ctrl && !args.alt;
+
+    const dispatchSingleChar = (ch) => {
+      const kc = ch.toUpperCase().charCodeAt(0);
+      const cc = ch.charCodeAt(0);
+      const chCode = /^[0-9]$/.test(ch) ? `Digit${ch}`
+        : ch === ',' ? 'Comma'
+          : ch === '.' ? 'Period'
+            : ch === '-' ? 'Minus'
+              : ch === ' ' ? 'Space'
+                : `Key${ch.toUpperCase()}`;
+      const chOpts = {
+        key: ch,
+        code: chCode,
+        keyCode: kc,
+        which: kc,
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: Boolean(args.ctrl),
+        shiftKey: Boolean(args.shift),
+        altKey: Boolean(args.alt),
+      };
+      target.dispatchEvent(new KeyboardEvent('keydown', chOpts));
+      target.dispatchEvent(new KeyboardEvent('keypress', { ...chOpts, keyCode: cc, which: cc, charCode: cc }));
+      if (isEditable && !chOpts.ctrlKey && !chOpts.altKey) {
+        let inserted = false;
+        try { inserted = document.execCommand('insertText', false, ch); } catch (_) {}
+        if (!inserted && (tag === 'input' || tag === 'textarea')) {
+          const start = typeof target.selectionStart === 'number' ? target.selectionStart : target.value.length;
+          const end = typeof target.selectionEnd === 'number' ? target.selectionEnd : start;
+          const nextVal = target.value.slice(0, start) + ch + target.value.slice(end);
+          setNativeValue(target, nextVal);
+          try { target.setSelectionRange(start + ch.length, start + ch.length); } catch (_) {}
+          target.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, data: ch, inputType: 'insertText' }));
+        }
+      }
+      target.dispatchEvent(new KeyboardEvent('keyup', chOpts));
+    };
+
+    if (isMultiCharText) {
+      // Loop char-by-char so MathQuill and keydown/keypress-driven fields receive every character cleanly
+      for (const ch of key) {
+        dispatchSingleChar(ch);
+      }
+      return { ok: true, key, inserted: isEditable, count: key.length, targetTag: tag };
+    }
+
+    if (key.length === 1) {
+      dispatchSingleChar(key);
+      return { ok: true, key, targetTag: tag };
+    }
+
+    const keyCode = specialKeys[key] || 0;
     const opts = {
       key,
-      code: key.length === 1 ? `Key${key.toUpperCase()}` : key,
+      code: key,
+      keyCode,
+      which: keyCode,
       bubbles: true,
       cancelable: true,
       ctrlKey: Boolean(args.ctrl),
@@ -1128,8 +1192,15 @@
       altKey: Boolean(args.alt),
     };
     target.dispatchEvent(new KeyboardEvent('keydown', opts));
-    if (key.length === 1 || key === 'Enter') {
-      target.dispatchEvent(new KeyboardEvent('keypress', opts));
+    if (key === 'Enter') {
+      target.dispatchEvent(new KeyboardEvent('keypress', { ...opts, keyCode: 13, which: 13, charCode: 13 }));
+    }
+    if (isEditable && !opts.ctrlKey && !opts.altKey) {
+      if (key === 'Backspace') {
+        try { document.execCommand('delete', false); } catch (_) {}
+      } else if (key === 'Delete') {
+        try { document.execCommand('forwardDelete', false); } catch (_) {}
+      }
     }
     target.dispatchEvent(new KeyboardEvent('keyup', opts));
 
@@ -1140,7 +1211,7 @@
         target.form.submit();
       }
     }
-    return { ok: true, key };
+    return { ok: true, key, targetTag: tag };
   }
 
   function findMatch(text, selector) {
